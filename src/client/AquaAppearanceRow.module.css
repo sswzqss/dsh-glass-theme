@@ -5,6 +5,25 @@
  * switch is off. */
 
 .group {
+  /* Shared control grammar: every button in this row uses the same height,
+     radius, border, surface and accent/error colour roles. Changing the
+     accent is therefore enough to re-skin every tab, switch and action. */
+  --aq-h: 28px;
+  --aq-radius: 12px;
+  --aq-pill: 12px;
+  --aq-surface: var(--dsw-alias-bg-layer-2);
+  --aq-control-bg: var(--aq-surface);
+  --aq-border: var(--dsw-alias-border-l2);
+  --aq-border-strong: var(--dsw-alias-border-l3);
+  --aq-ink: var(--dsw-alias-label-primary);
+  --aq-ink-muted: var(--dsw-alias-label-secondary);
+  --aq-accent: var(--dsw-alias-state-business-primary);
+  --aq-accent-soft: var(--dsw-alias-state-business-tertiary);
+  --aq-hover: var(--dsw-alias-interactive-bg-hover);
+  --aq-danger: var(--dsw-alias-label-error, #e5484d);
+  --aq-danger-hover: var(--dsw-alias-interactive-bg-hover-danger, rgba(229, 72, 77, 0.12));
+  --aq-on-accent: var(--dsw-alias-label-primary-foreground, #fff);
+  --aq-ease: 140ms ease;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -83,31 +102,47 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* Boolean toggle pill (particle whale), same language as the master switch. */
+/* Boolean pill (particle whale / accented switches), same shape and colour
+   roles as the other pill controls. */
 .toggle,
 .toggleOn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: var(--aq-h);
   padding: 0 10px 0 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  background: transparent;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  background: var(--aq-control-bg);
+  font: inherit;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-primary);
+  color: var(--aq-ink);
   cursor: pointer;
+  transition: background-color var(--aq-ease), border-color var(--aq-ease), color var(--aq-ease);
 }
 
-.toggle:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.toggle:not(:disabled):hover {
+  border-color: var(--aq-border-strong);
+  background: var(--aq-hover);
 }
 
 .toggleOn {
-  border-color: transparent;
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+  border-color: var(--aq-border);
+  background: var(--aq-accent-soft);
+  color: var(--aq-accent);
+  font-weight: 600;
+}
+
+.toggleOn:not(:disabled):hover {
+  border-color: var(--aq-border);
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+}
+
+.toggle:focus-visible,
+.toggleOn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .check {
@@ -136,7 +171,14 @@
 .slider {
   flex: 1;
   min-width: 0;
-  accent-color: var(--dsw-alias-state-business-primary);
+  accent-color: var(--aq-accent);
+  cursor: pointer;
+}
+
+.slider:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .numberWrap {
@@ -148,15 +190,27 @@
 
 .number {
   width: 56px;
-  height: 26px;
+  height: var(--aq-h);
   padding: 0 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  background: var(--aq-surface);
+  font-family: inherit;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-primary);
+  color: var(--aq-ink);
   text-align: right;
+  transition: border-color var(--aq-ease), background-color var(--aq-ease);
+}
+
+.number:hover {
+  border-color: var(--aq-border-strong);
+}
+
+.number:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 1px;
+  border-color: var(--aq-accent);
 }
 
 .number::-webkit-outer-spin-button,
@@ -173,35 +227,65 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* Segmented picker: two cells in a hairline frame. */
+/* Joined segmented picker, matching the reference "轻巧 / 高清 / 原图"
+ * control: one rounded outline, hairline dividers, and an accent-soft
+ * selected segment. The head actions and workbench tabs share this grammar. */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
   overflow: hidden;
+  background: var(--aq-surface);
 }
 
 .seg,
 .segActive {
-  height: 26px;
-  padding: 0 12px;
+  min-height: var(--aq-h);
+  padding: 0 14px;
   border: none;
+  border-left: 1px solid var(--aq-border);
+  border-radius: 0;
   background: transparent;
+  font-family: inherit;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+  color: var(--aq-ink);
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--aq-ease), color var(--aq-ease);
 }
 
-.seg + .seg,
-.segActive + .seg,
-.seg + .segActive {
-  border-left: 1px solid var(--dsw-alias-border-l2);
+.seg:first-child,
+.segActive:first-child {
+  border-left: none;
+}
+
+.seg:not(:disabled):hover,
+.segActive:not(:disabled):hover {
+  color: var(--aq-ink);
+  background: var(--aq-hover);
 }
 
 .segActive {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+  background: var(--aq-accent-soft);
+  color: var(--aq-accent);
+  font-weight: 600;
+}
+
+.segActive:not(:disabled):hover {
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+  color: var(--aq-accent);
+}
+
+.seg:focus-visible,
+.segActive:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: -3px;
 }
 
 /* Wallpaper picker: hidden file input + a ghost button. */
@@ -215,35 +299,710 @@
   display: none;
 }
 
-.pickButton {
-  height: 26px;
-  padding: 0 12px;
+/* ---------------------------------------------------------------------------
+ * 2.0 workbench: header, tabs, media library, scenes and diagnostics.
+ * Everything below follows the same compact 12/13px type scale and 8px
+ * radius language as the native settings rows above; no new palette tokens.
+ * ------------------------------------------------------------------------- */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.headTitle {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.headHint {
+  max-width: 560px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.headActions {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  overflow: hidden;
+  background: var(--aq-surface);
+}
+
+.headActions .ghostButton {
+  height: var(--aq-h);
+  padding: 0 14px;
+  border: none;
+  border-left: 1px solid var(--aq-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--aq-ink);
+  font-weight: 500;
+}
+
+.headActions .ghostButton:first-child {
+  border-left: none;
+}
+
+.headActions .ghostButton:first-child:not(:disabled) {
+  background: var(--aq-accent-soft);
+  color: var(--aq-accent);
+  font-weight: 600;
+}
+
+.headActions .ghostButton:first-child:not(:disabled):hover {
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+  color: var(--aq-accent);
+}
+
+.headActions .ghostButton:focus-visible {
+  outline-offset: -3px;
+}
+
+.ghostButton,
+.secondaryButton,
+.primaryButton,
+.smallButton,
+.smallDanger,
+.smallDangerArmed,
+.pickButton,
+.deleteButton,
+.inlineButton {
+  height: var(--aq-h);
+  padding: 0 10px;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  background: var(--aq-control-bg);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--aq-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--aq-ease), border-color var(--aq-ease), color var(--aq-ease), transform var(--aq-ease);
+}
+
+.ghostButton,
+.inlineButton {
+  background: transparent;
+}
+
+.ghostButton:not(:disabled):hover,
+.secondaryButton:not(:disabled):hover,
+.smallButton:not(:disabled):hover,
+.pickButton:not(:disabled):hover,
+.inlineButton:not(:disabled):hover {
+  border-color: var(--aq-border-strong);
+  background: var(--aq-hover);
+  color: var(--aq-ink);
+}
+
+.deleteButton,
+.smallDanger {
+  color: var(--aq-danger);
+}
+
+.deleteButton:not(:disabled):hover,
+.smallDanger:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--aq-danger) 38%, transparent);
+  background: var(--aq-danger-hover);
+  color: var(--aq-danger);
+}
+
+.smallDangerArmed {
+  border-color: var(--aq-danger);
+  background: var(--aq-danger);
+  color: var(--aq-on-accent);
+  font-weight: 600;
+}
+
+.smallDangerArmed:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--aq-danger) 86%, #000);
+  background: color-mix(in srgb, var(--aq-danger) 86%, #000);
+  color: var(--aq-on-accent);
+}
+
+.ghostButton:disabled,
+.secondaryButton:disabled,
+.primaryButton:disabled,
+.smallButton:disabled,
+.smallDanger:disabled,
+.smallDangerArmed:disabled,
+.pickButton:disabled,
+.deleteButton:disabled,
+.inlineButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ghostButton:focus-visible,
+.secondaryButton:focus-visible,
+.primaryButton:focus-visible,
+.smallButton:focus-visible,
+.smallDanger:focus-visible,
+.smallDangerArmed:focus-visible,
+.pickButton:focus-visible,
+.deleteButton:focus-visible,
+.inlineButton:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.ghostButton:not(:disabled):active,
+.secondaryButton:not(:disabled):active,
+.primaryButton:not(:disabled):active,
+.smallButton:not(:disabled):active,
+.smallDanger:not(:disabled):active,
+.smallDangerArmed:not(:disabled):active,
+.pickButton:not(:disabled):active,
+.deleteButton:not(:disabled):active,
+.inlineButton:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.primaryButton {
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-fill, var(--aq-accent));
+  color: var(--aq-on-accent);
+  font-weight: 600;
+}
+
+.primaryButton:not(:disabled):hover {
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-hover, var(--aq-accent));
+  color: var(--aq-on-accent);
+}
+
+.tabs {
+  display: inline-flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  overflow: hidden;
+  background: var(--aq-surface);
+}
+
+.tab,
+.tabActive {
+  flex: none;
+  min-height: var(--aq-h);
+  padding: 0 16px;
+  border: none;
+  border-left: 1px solid var(--aq-border);
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--aq-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--aq-ease), color var(--aq-ease);
+}
+
+.tab:first-child,
+.tabActive:first-child {
+  border-left: none;
+}
+
+.tab:not(:disabled):hover,
+.tabActive:not(:disabled):hover {
+  color: var(--aq-ink);
+  background: var(--aq-hover);
+}
+
+.tabActive {
+  background: var(--aq-accent-soft);
+  color: var(--aq-accent);
+  font-weight: 600;
+}
+
+.tabActive:not(:disabled):hover {
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+  color: var(--aq-accent);
+}
+
+.tab:focus-visible,
+.tabActive:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: -3px;
+}
+
+.notice,
+.statusBanner,
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.notice {
+  justify-content: space-between;
+  color: var(--dsw-alias-label-primary);
+}
+
+.errorBanner {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-color: var(--dsw-alias-label-error);
+  color: var(--dsw-alias-label-error);
+}
+
+.errorBanner > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.noticeClose {
+  flex: none;
+  border: none;
+  border-radius: 4px;
   background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.noticeClose:hover {
+  opacity: 1;
+}
+
+.noticeClose:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accentChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 102px;
+}
+
+.chip,
+.chipActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--aq-h);
+  padding: 0 10px;
+  border: 1px solid var(--aq-border);
+  border-radius: var(--aq-radius);
+  background: var(--aq-control-bg);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--aq-ink-muted);
+  cursor: pointer;
+  transition: background-color var(--aq-ease), border-color var(--aq-ease), color var(--aq-ease);
+}
+
+.chip:not(:disabled):hover,
+.chipActive:not(:disabled):hover {
+  border-color: var(--aq-border-strong);
+  background: var(--aq-hover);
+  color: var(--aq-ink);
+}
+
+.chipActive {
+  border-color: var(--aq-border);
+  color: var(--aq-accent);
+  background: var(--aq-accent-soft);
+  font-weight: 600;
+}
+
+.chipActive:not(:disabled):hover {
+  border-color: var(--aq-border);
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+  color: var(--aq-accent);
+}
+
+.chip:focus-visible,
+.chipActive:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--aq-border-strong);
+}
+
+.dropZone,
+.dropZoneActive {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+  text-align: center;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.dropZoneActive {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+.dropText {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dropHint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dropActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-state-business-primary);
+  border-radius: 50%;
+  animation: aquaSpin 0.8s linear infinite;
+}
+
+@keyframes aquaSpin {
+  to { transform: rotate(360deg); }
+}
+
+.draft {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.draftPreview {
+  flex: none;
+  width: 132px;
+  height: 82px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--aq-surface);
+}
+
+.draftPreview img,
+.draftPreview video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.draftInfo {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.draftInfo .knobHint {
+  margin-left: 0;
+}
+
+.draftActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.empty {
+  padding: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.tileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.tile,
+.tileSelected {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.tileSelected {
+  border-color: var(--dsw-alias-state-business-primary);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-state-business-primary);
+}
+
+.tilePreview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: var(--aq-surface);
+  cursor: pointer;
+}
+
+.tilePreview:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.tilePreviewImg,
+.tilePreviewVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tileLoading,
+.tileMissing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--aq-surface);
+  color: var(--aq-ink-muted);
+  font-size: 14px;
+}
+
+.videoBadge,
+.selectedBadge {
+  position: absolute;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.56);
+  color: var(--aq-on-accent);
+  font-size: 10px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.videoBadge {
+  right: 6px;
+}
+
+.selectedBadge {
+  left: 6px;
+}
+
+.tileMeta {
+  min-width: 0;
+  padding: 7px 2px 4px;
+}
+
+.tileName {
+  overflow: hidden;
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-label-primary);
-  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pickButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.tileSub {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
-/* Delete-wallpaper ghost button: error-tinted, next to the picker. */
-.deleteButton {
-  height: 26px;
-  padding: 0 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
+.tileActions {
+  display: flex;
+  gap: 4px;
+}
+
+.smallButton,
+.smallDanger,
+.smallDangerArmed {
+  flex: 1;
+  min-width: 0;
+  padding: 0 5px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.inlineButton {
+  flex: none;
+  padding: 0 8px;
   background: transparent;
+  color: inherit;
+}
+
+.inlineMeta {
+  flex: none;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+.presetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.preset,
+.presetActive {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--aq-border);
+  border-radius: 10px;
+  background: var(--aq-control-bg);
+  font-family: inherit;
+  color: var(--aq-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--aq-ease), border-color var(--aq-ease), box-shadow var(--aq-ease);
+}
+
+.preset:not(:disabled):hover,
+.presetActive:not(:disabled):hover {
+  border-color: var(--aq-border-strong);
+  background: var(--aq-hover);
+}
+
+.presetActive {
+  border-color: var(--aq-accent);
+  background: var(--aq-accent-soft);
+}
+
+.presetActive:not(:disabled):hover {
+  border-color: var(--aq-accent);
+  background: color-mix(in srgb, var(--aq-accent-soft) 82%, var(--aq-accent) 18%);
+}
+
+.preset:focus-visible,
+.presetActive:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aq-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.presetName {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-error);
-  cursor: pointer;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
 }
 
-.deleteButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.presetActive .presetName {
+  color: var(--aq-accent);
+}
+
+.presetDesc {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.section .controls > .row:has(.secondaryButton) {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .head {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .headActions {
+    align-self: flex-start;
+  }
+
+  .draft {
+    flex-direction: column;
+  }
+
+  .draftPreview {
+    width: 100%;
+    height: 140px;
+  }
+
+  .accentChips {
+    margin-left: 0;
+  }
+
+  .rowLabel {
+    width: 84px;
+  }
+
+  .knobHint {
+    margin-left: 94px;
+  }
 }

@@ -1,13 +1,15 @@
 /**
  * Aqua client plugin body: the toggleable glassmorphism skin. Owns the durable
- * enable flag (localStorage), applies/retracts the theme layer through
- * {@link AquaLayer}, and registers two settings surfaces:
+ * enable flag, applies/retracts the visual layer through {@link AquaLayer},
+ * and registers two settings surfaces:
  * - the master on/off card into the plugin's own detail page
  *   (`plugins.bundle.config`, keyed by the npm package name);
- * - every glass knob into the General section's Appearance row area
+ * - the full appearance workbench into the General section
  *   (`settings.general.item`, right under 外观).
- * One click on the master switch returns the stock UI (every layer is an
- * effect, disposed on flip).
+ *
+ * The layer is the single source of truth. Both slot stores receive the same
+ * revision-guarded projection from the layer's event feed, so controls,
+ * media previews and effect status can never drift apart.
  */
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { BoundActions } from '@deepseek-ai/dsh-client-ui-slots'
@@ -19,7 +21,7 @@ import { AquaPluginCard, type AquaPluginCardInjected } from './AquaPluginCard.ts
 import { AquaAppearanceRow, type AquaAppearanceRowInjected } from './AquaAppearanceRow.tsx'
 import { createAquaRowStore, type AquaSettingsPayload } from './settings-store.ts'
 import { en, NS, zh } from './locales.ts'
-import { AquaLayer } from './theme-layer.ts'
+import { AquaLayer } from './aqua-layer.ts'
 // Side-effect imports: the theme-layer stylesheet (unloaded with the plugin)
 // and the self-hosted Space Grotesk @font-face (no shell dependency).
 import './aqua.module.css'
@@ -35,138 +37,93 @@ export const inject = ['theme', 'slots', 'locale']
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-aqua: settings dictionaries')
 
-  // The layer owns its lifecycle: enable flag, token stack, and CSS attribute
-  // are all effects released on disable/dispose.
+  // The layer owns its lifecycle: enable flag, token stack, media library,
+  // performance policy, undo history, and every CSS/DOM effect.
   const layer = new AquaLayer(ctx)
 
   // Two store mirrors of the same layer state: one for the Plugins card
-  // (master switch) and one for the General section's Appearance row (knobs).
+  // (master switch) and one for the General section workbench.
   const pluginStore = createAquaRowStore()
   const appearanceStore = createAquaRowStore()
   let pluginBound: BoundActions<typeof pluginStore> | undefined
   let appearanceBound: BoundActions<typeof appearanceStore> | undefined
   let revision = 0
+
   const payload = (): AquaSettingsPayload => {
     const s = layer.getSettings()
+    const config = layer.getConfig()
     return {
+      ...s,
       enabled: layer.getEnabled(),
-      mode: s.mode,
-      blur: s.blur,
-      frost: s.frost,
-      fluidHue: s.fluidHue,
-      fluidDepth: s.fluidDepth,
-      bgBrightness: s.bgBrightness,
       dark: layer.getDark(),
-      background: s.background,
-      wallpaper: s.wallpaper,
-      whale: s.whale,
-      critters: s.critters,
-      mesh: s.mesh,
-      spotlight: s.spotlight,
-      press: s.press,
-      wallpaperBlur: s.wallpaperBlur,
-      wallpaperFrost: s.wallpaperFrost,
-      videoBlur: s.videoBlur,
-      videoBrightness: s.videoBrightness,
+      colorSchemes: { light: config.light, dark: config.dark },
+      currentScheme: layer.getDark() ? 'dark' : 'light',
+      media: layer.getMediaList(),
+      performance: layer.getPerformanceState(),
+      videoState: layer.getVideoState(),
+      currentMediaKind: layer.getCurrentMediaKind(),
+      notice: layer.getLastNotice(),
+      undo: layer.getUndoState(),
+      slideshow: { ...config.slideshow, ...layer.getSlideshowState() },
     }
   }
+
   const sync = (): void => {
     const next = payload()
     pluginBound?.sync(next, revision)
     appearanceBound?.sync(next, revision)
     revision += 1
   }
-  // The Appearance switch flips the brightness knob's half-range; re-sync
-  // both stores so the row re-renders with the new range.
-  ctx.effect(() => ctx.on('theme/change', () => { sync() }), 'ui-aqua: appearance scheme sync')
+
+  // A single layer feed fans out to both mirrors. The store revision guard
+  // makes duplicate syncs harmless (for example an initial registration sync
+  // racing the first media-list emission).
+  ctx.effect(() => {
+    const disposers = (['change', 'media', 'performance', 'video', 'notice', 'undo', 'slideshow'] as const)
+      .map(event => layer.on(event, () => sync()))
+    return () => { for (const dispose of disposers) dispose() }
+  }, 'ui-aqua: layer store feed')
 
   const pluginInjected = (actions: BoundActions<typeof pluginStore>): AquaPluginCardInjected => {
     pluginBound = actions
-    // Re-sync from the layer so no flip is lost between registration and
-    // first render (the store's revision guard drops stale duplicates).
     sync()
     return {
-      setEnabled: (enabled) => {
-        layer.setEnabled(enabled)
-        sync()
-      },
+      setEnabled: (enabled) => { layer.setEnabled(enabled) },
     }
   }
+
   const appearanceInjected = (actions: BoundActions<typeof appearanceStore>): AquaAppearanceRowInjected => {
     appearanceBound = actions
     sync()
     return {
-      setMode: (mode) => {
-        layer.setMode(mode)
-        sync()
-      },
-      setBlur: (blur) => {
-        layer.setBlur(blur)
-        sync()
-      },
-      setFrost: (frost) => {
-        layer.setFrost(frost)
-        sync()
-      },
-      setFluidHue: (fluidHue) => {
-        layer.setFluidHue(fluidHue)
-        sync()
-      },
-      setFluidDepth: (fluidDepth) => {
-        layer.setFluidDepth(fluidDepth)
-        sync()
-      },
-      setBgBrightness: (bgBrightness) => {
-        layer.setBgBrightness(bgBrightness)
-        sync()
-      },
-      setBackground: (background) => {
-        layer.setBackground(background)
-        sync()
-      },
-      setWallpaper: (wallpaper) => {
-        layer.setWallpaper(wallpaper)
-        sync()
-      },
-      setWhale: (whale) => {
-        layer.setWhale(whale)
-        sync()
-      },
-      setCritters: (critters) => {
-        layer.setCritters(critters)
-        sync()
-      },
-      setMesh: (mesh) => {
-        layer.setMesh(mesh)
-        sync()
-      },
-      setSpotlight: (spotlight) => {
-        layer.setSpotlight(spotlight)
-        sync()
-      },
-      setPress: (press) => {
-        layer.setPress(press)
-        sync()
-      },
-      setWallpaperBlur: (wallpaperBlur) => {
-        layer.setWallpaperBlur(wallpaperBlur)
-        sync()
-      },
-      setWallpaperFrost: (wallpaperFrost) => {
-        layer.setWallpaperFrost(wallpaperFrost)
-        sync()
-      },
-      setVideoBlur: (videoBlur) => {
-        layer.setVideoBlur(videoBlur)
-        sync()
-      },
-      setVideoBrightness: (videoBrightness) => {
-        layer.setVideoBrightness(videoBrightness)
-        sync()
-      },
-      authorizeVideo: () => {
-        layer.authorizeVideo()
-      },
+      setMode: (value) => { layer.setMode(value) },
+      setBlur: (value) => { layer.setBlur(value) },
+      setFrost: (value) => { layer.setFrost(value) },
+      setBackground: (value) => { layer.setBackground(value) },
+      setWhale: (value) => { layer.setWhale(value) },
+      setCritters: (value) => { layer.setCritters(value) },
+      setMesh: (value) => { layer.setMesh(value) },
+      setSpotlight: (value) => { layer.setSpotlight(value) },
+      setPress: (value) => { layer.setPress(value) },
+      setScheme: (scope, patch) => { layer.patchScheme(scope, patch) },
+      setWallpaper: (value, scope) => { layer.setWallpaper(value, scope) },
+      setAccent: (accent, hue) => { layer.setAccent(accent, hue) },
+      setDualScheme: (value) => { layer.setDualScheme(value) },
+      setPerformance: (value) => { layer.setPerformance(value) },
+      setReadability: (value) => { layer.setReadability(value) },
+      setFocusMode: (value) => { layer.setFocusMode(value) },
+      setMediaQuality: (value) => { layer.setMediaQuality(value) },
+      setSlideshow: (patch) => { layer.setSlideshow(patch) },
+      applyPreset: (id) => { layer.applyPreset(id) },
+      undo: () => { layer.undo() },
+      resetDefaults: () => { layer.resetDefaults() },
+      addMedia: (media) => layer.addMedia(media),
+      removeMedia: (id) => layer.removeMedia(id),
+      useWallpaper: (id, scope) => { layer.useWallpaper(id, scope) },
+      authorizeVideo: () => layer.authorizeVideo(),
+      exportConfig: (includesWallpapers) => layer.exportConfig(includesWallpapers),
+      importConfig: (raw) => layer.importConfig(raw),
+      nextSlideshow: () => { layer.nextSlideshow() },
     }
   }
 
@@ -179,7 +136,7 @@ export function apply(ctx: ClientContext): void {
     inject: pluginInjected,
   }, AquaPluginCard))
 
-  // Glass knobs row in the General section, directly under Appearance (10).
+  // Glass workbench in the General section, directly under Appearance (10).
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item',
     id: 'aqua',

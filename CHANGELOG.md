@@ -1,5 +1,32 @@
 # Changelog
 
+## Personalization workbench (`dsh-glass-theme` 1.4.0) — 2026-12-31
+
+Optional capability release on top of the upstream v1.3.0 visual baseline. The
+default **Original Mica** appearance retains the upstream glass values.
+
+- 设置页重构为四页签「玻璃主题工作台」：外观、壁纸与媒体、场景与自动、更多与诊断；
+  改动即时生效，带撤销栈、恢复默认与配置诊断。
+- 外观新增饱和度、流体飞溅、暗角、浅色 / 深色独立配色、七种强调色（含自定义
+  色相）、可读性（关闭 / 平衡 / 强）与专注模式（`Alt+Shift+F`）。
+- 新增本机壁纸库（图片 / 视频，拖拽入库，轻巧 / 高清 / 原图三档 + 轻巧质量失败
+  重试）、壁纸填充方式与焦点 X/Y（图片和视频均生效）、视频重新授权与降级提示。
+- 新增场景预设（原版云母 / 极简轻量 / 深色潜水 / 高对比阅读）、壁纸轮播（间隔、
+  随机顺序、下一张）和配置导入 / 导出（可选打包壁纸、版本校验、导入可撤销）。
+- 新增原画 / 均衡 / 省电三档性能策略，失焦、低电量、低帧率、隐藏窗口和
+  `prefers-reduced-motion` 自动降档并在条件恢复后重新探测；高 DPI / 窄视口自动
+  降低着色器分辨率；WebGL 不可用时回退静态背景。
+- 统一设置页控件语言：顶部「撤销 / 恢复默认」与四页签改为共享 12 px 外圆角、
+  细边框和项间分隔线的分段控件；开关、强调色 chip 与主要按钮统一到同一圆角、
+  中性描边与浅蓝选中态，补齐键盘焦点轮廓，并修正 `Retry with Compact` 场景下
+  的保存回退。
+- 修复壁纸「填充方式 / 焦点 X/Y」此前只存值、未绑定到 `object-fit` 与
+  `object-position` 的问题，并补齐视频壁纸的同组调节控件。
+- 修复热更新后已存在的同 key `<style data-plugin-css>` 被跳过、导致新 bundle
+  继续使用旧 CSS 的问题；构建脚本现在检测到样式文本变化会直接更新标签内容。
+- 新增纯配置模型单元测试（7 项）、`npm run check` 一键检查（类型检查 + 构建 +
+  离线契约校验 + 测试）与 GitHub Actions CI；`lib/` 已重新构建。
+
 ## DSH 0.4 compatibility build (`dsh-glass-theme` 1.3.0) — 2026-12-31
 
 Standalone repackaging of upstream Aqua v1.3.0. No upstream visual parameter

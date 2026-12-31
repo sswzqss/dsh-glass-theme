@@ -39,12 +39,18 @@ function injectScript(tagId, css, exportsCode) {
   return [
     'const css = ' + encodeForStyle(css) + ';',
     'const tagId = ' + JSON.stringify(tagId) + ';',
-    'if (typeof document !== "undefined" && document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]") === null) {',
-    '  const tag = document.createElement("style");',
-    '  tag.dataset.plugin = ' + JSON.stringify(pkg.name) + ';',
-    '  tag.dataset.pluginCss = tagId;',
-    '  tag.textContent = css;',
-    '  document.head.appendChild(tag);',
+    'if (typeof document !== "undefined") {',
+    '  let tag = document.querySelector("style[data-plugin-css=" + JSON.stringify(tagId) + "]");',
+    '  if (tag === null) {',
+    '    tag = document.createElement("style");',
+    '    tag.dataset.plugin = ' + JSON.stringify(pkg.name) + ';',
+    '    tag.dataset.pluginCss = tagId;',
+    '    document.head.appendChild(tag);',
+    '  }',
+    // A client bundle can be hot-reloaded while its previous style tags are
+    // still in the page. Always refresh the text so an update does not stay
+    // stuck on the first version injected in this document.
+    '  if (tag.textContent !== css) tag.textContent = css;',
     '}',
     exportsCode,
   ].join('\n')

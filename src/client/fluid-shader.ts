@@ -22,6 +22,8 @@ export interface FluidParams {
   distortion: number
   swirl: number
   swirlIterations: number
+  /** Extra ink-like splashes over the base flow, 0..1. */
+  splatter: number
   scale: number
   rotation: number
   proportion: number
@@ -46,6 +48,7 @@ export const SITE_FLUID_PARAMS: FluidParams = {
   distortion: 20,
   swirl: 12,
   swirlIterations: 8,
+  splatter: 0,
   scale: 0.5,
   rotation: -5,
   proportion: 50,
@@ -125,6 +128,7 @@ uniform sampler2D u_flowmap;
 uniform float u_distortBoost;
 uniform float u_noiseBoost;
 uniform float u_swirlBoost;
+uniform float u_splatter;
 out vec4 fragColor;
 
 #define TWO_PI 6.28318530718
@@ -186,6 +190,18 @@ void main() {
   float shape = .5 + .5 * sin(cuv.x) * cos(cuv.y);
   float mixer = shape + .48 * sign(proportion - .5) * pow(abs(proportion - .5), .5);
   vec3 col = blend_multi(mixer, clamp(u_softness, 0., 1.));
+  float splat = clamp(u_splatter, 0.0, 1.0);
+  if (splat > 0.001) {
+    vec2 p = gl_FragCoord.xy / u_resolution.xy;
+    p.x *= u_resolution.x / u_resolution.y;
+    vec2 drift = vec2(t * 0.045, -t * 0.03);
+    float blobA = noise(p * 4.6 + drift);
+    float blobB = noise(p * 9.2 - drift * 1.6 + flowDir * influence * 0.6);
+    float ink = smoothstep(0.56, 0.76, blobA * 0.72 + blobB * 0.38);
+    ink *= 0.5 + influence * 0.65;
+    vec3 pigment = mix(u_color1.rgb, u_color2.rgb, 0.32 + blobB * 0.28);
+    col = mix(col, pigment, clamp(ink * splat * 0.36, 0.0, 0.38));
+  }
   fragColor = vec4(col, 1.0);
 }
 `
@@ -203,10 +219,24 @@ function hexToRgb(value: string): [number, number, number] {
 export interface FluidShaderHandle {
   /** Update simulation parameters (e.g. a palette switch) without re-mounting. */
   setParams: (params: FluidParams) => void
+  /** Adjust rendering cost at runtime (performance profiles). */
+  setQuality: (quality: FluidQuality) => void
   /** Stir the fluid at normalized coordinates with a velocity burst (wakes). */
   stir: (x: number, y: number, vx: number, vy: number) => void
   /** Stop the loop and release listeners. */
   dispose: () => void
+}
+
+/** Rendering budget knobs layered on top of the visual parameters. */
+export interface FluidQuality {
+  /** Target frame rate, capped at 60. */
+  fps?: number
+  /** Maximum canvas backing-store device-pixel ratio. */
+  dprCap?: number
+  /** Multiplier for swirl iteration cost (1 = shipped look). */
+  swirlScale?: number
+  /** Skip simulation and display draws while true. */
+  paused?: boolean
 }
 
 /**
@@ -224,6 +254,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   if (gl === null) {
     return {
       setParams: () => {},
+      setQuality: () => {},
       stir: () => {},
       dispose: () => {},
     }
@@ -262,6 +293,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   if (flowProgram === null || displayProgram === null) {
     return {
       setParams: () => {},
+      setQuality: () => {},
       stir: () => {},
       dispose: () => {},
     }
@@ -297,6 +329,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     distortBoost: gl.getUniformLocation(displayProgram, 'u_distortBoost'),
     noiseBoost: gl.getUniformLocation(displayProgram, 'u_noiseBoost'),
     swirlBoost: gl.getUniformLocation(displayProgram, 'u_swirlBoost'),
+    splatter: gl.getUniformLocation(displayProgram, 'u_splatter'),
   }
 
   const quadBuffer = gl.createBuffer()
@@ -337,8 +370,9 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   let flowHeight = 0
   let flip = false
   let current: FluidParams = { ...params }
+  const quality = { fps: 30, dprCap: 1.5, swirlScale: 1, paused: false }
   const pointer = { x: 0.5, y: 0.5, smoothX: 0.5, smoothY: 0.5, vx: 0, vy: 0, svx: 0, svy: 0 }
-  const dprCap = Math.min(window.devicePixelRatio || 1, 1.5)
+  const dprCap = Math.min(window.devicePixelRatio || 1, quality.dprCap)
   width = Math.round(canvas.clientWidth * dprCap)
   height = Math.round(canvas.clientHeight * dprCap)
   canvas.width = width
@@ -372,14 +406,18 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   const start = performance.now()
   let raf = 0
   let previous = 0
-  const step = 1000 / 30
+  let step = 1000 / 30
 
   const frame = (now: number): void => {
     raf = requestAnimationFrame(frame)
+    if (quality.paused || document.hidden) {
+      previous = now
+      return
+    }
     if (now - previous < step) return
     previous = now - ((now - previous) % step)
 
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5)
+    const ratio = Math.min(window.devicePixelRatio || 1, quality.dprCap)
     const nextWidth = Math.round(canvas.clientWidth * ratio)
     const nextHeight = Math.round(canvas.clientHeight * ratio)
     if (nextWidth !== width || nextHeight !== height) {
@@ -427,7 +465,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.uniform1i(display.flowmap, 0)
     const time = (performance.now() - start) * 0.001 * (p.speed / 100)
     gl.uniform1f(display.time, time)
-    gl.uniform1f(display.pixelRatio, window.devicePixelRatio || 1)
+    gl.uniform1f(display.pixelRatio, ratio)
     gl.uniform2f(display.resolution, width, height)
     gl.uniform1f(display.scale, p.scale)
     gl.uniform1f(display.rotation, p.rotation / 90)
@@ -445,16 +483,24 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.uniform1f(display.shapeScale, p.shapeScale / 100)
     gl.uniform1f(display.distortion, p.distortion / 100)
     gl.uniform1f(display.swirl, p.swirl / 50)
-    gl.uniform1f(display.swirlIterations, p.swirlIterations)
+    gl.uniform1f(display.swirlIterations, Math.max(1, Math.round(p.swirlIterations * quality.swirlScale)))
     gl.uniform1f(display.distortBoost, p.distortBoost)
     gl.uniform1f(display.noiseBoost, p.noiseBoost)
     gl.uniform1f(display.swirlBoost, p.swirlBoost)
+    gl.uniform1f(display.splatter, p.splatter)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   const handle: FluidShaderHandle = {
     setParams: (next: FluidParams) => {
       current = { ...next }
+    },
+    setQuality: (next: FluidQuality) => {
+      if (next.fps !== undefined && Number.isFinite(next.fps)) quality.fps = Math.min(60, Math.max(1, next.fps))
+      if (next.dprCap !== undefined && Number.isFinite(next.dprCap)) quality.dprCap = Math.min(3, Math.max(0.5, next.dprCap))
+      if (next.swirlScale !== undefined && Number.isFinite(next.swirlScale)) quality.swirlScale = Math.min(1.5, Math.max(0.1, next.swirlScale))
+      if (next.paused !== undefined) quality.paused = next.paused
+      step = 1000 / quality.fps
     },
     stir: (x: number, y: number, vx: number, vy: number) => {
       // Damped stir: the brush glides toward the event point and the

@@ -1,17 +1,45 @@
 /**
- * Large wallpaper storage: videos too big for localStorage (its ~5MB quota)
- * go into IndexedDB as raw blobs, while the setting keeps a tiny `idb:<id>`
- * marker. On boot the layer loads the blob, wraps it in an object URL and
- * hands it to the <video> element — no quota trouble, survives restarts.
+ * Wallpaper media storage. New uploads are raw blobs in IndexedDB (never
+ * localStorage data URLs): metadata lives in `mediaMeta`, bytes in `media`.
+ * The v1 `wallpaper` store is kept only so legacy `idb:<id>` references and
+ * the remembered File System Access handle keep working.
  */
 
-const DB_NAME = 'dsh-aqua-media'
-const STORE = 'wallpaper'
-const DB_VERSION = 1
+import type { AquaMediaKind } from './theme-schema'
 
-/** Fixed key holding the File System Access handle (the browser's remembered
- *  file authorization — the closest the web allows to "remember the path"). */
+const DB_NAME = 'dsh-aqua-media'
+const DB_VERSION = 2
+const LEGACY_STORE = 'wallpaper'
+const MEDIA_STORE = 'media'
+const META_STORE = 'mediaMeta'
 const HANDLE_KEY = 'videoHandle'
+
+export interface StoredMediaMeta {
+  id: string
+  name: string
+  kind: AquaMediaKind
+  mime: string
+  createdAt: number
+  size: number
+  width?: number
+  height?: number
+  duration?: number
+}
+
+export interface StoredMedia extends StoredMediaMeta {
+  blob: Blob
+}
+
+export interface SaveMediaInput {
+  id?: string
+  name: string
+  kind: AquaMediaKind
+  mime: string
+  blob: Blob
+  width?: number
+  height?: number
+  duration?: number
+}
 
 declare global {
   interface Window {
@@ -28,25 +56,131 @@ function openDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
+      if (!db.objectStoreNames.contains(LEGACY_STORE)) db.createObjectStore(LEGACY_STORE)
+      if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE)
+      if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: 'id' })
     }
     request.onsuccess = () => { resolve(request.result) }
     request.onerror = () => { reject(request.error ?? new Error('indexedDB open failed')) }
+    request.onblocked = () => { reject(new Error('indexedDB upgrade blocked by another tab')) }
   })
 }
 
-function tx(db: IDBDatabase, mode: IDBTransactionMode): IDBObjectStore {
-  return db.transaction(STORE, mode).objectStore(STORE)
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => { resolve(request.result) }
+    request.onerror = () => { reject(request.error ?? new Error('indexedDB request failed')) }
+  })
 }
 
-/** Store a blob and return its `idb:<id>` marker ('' on failure → caller
- *  falls back to the data-URL path). */
+function transactionDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => { resolve() }
+    tx.onerror = () => { reject(tx.error ?? new Error('indexedDB transaction failed')) }
+    tx.onabort = () => { reject(tx.error ?? new Error('indexedDB transaction aborted')) }
+  })
+}
+
+function newMediaId(kind: AquaMediaKind): string {
+  return `${kind === 'video' ? 'v' : 'i'}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** Ask the browser to keep the origin's storage when quota pressure occurs. */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false
+    if (await navigator.storage.persisted()) return true
+    return await navigator.storage.persist()
+  } catch {
+    return false
+  }
+}
+
+/** Save one image/video and return its metadata. Throws on quota or DB errors. */
+export async function saveMedia(input: SaveMediaInput): Promise<StoredMediaMeta> {
+  const id = input.id ?? newMediaId(input.kind)
+  const meta: StoredMediaMeta = {
+    id,
+    name: input.name.trim() || (input.kind === 'video' ? 'video' : 'wallpaper'),
+    kind: input.kind,
+    mime: input.mime || input.blob.type || (input.kind === 'video' ? 'video/mp4' : 'image/jpeg'),
+    createdAt: Date.now(),
+    size: input.blob.size,
+    width: input.width,
+    height: input.height,
+    duration: input.duration,
+  }
+  const db = await openDb()
+  try {
+    const tx = db.transaction([MEDIA_STORE, META_STORE], 'readwrite')
+    tx.objectStore(MEDIA_STORE).put(input.blob, id)
+    tx.objectStore(META_STORE).put(meta)
+    await transactionDone(tx)
+    return meta
+  } finally {
+    db.close()
+  }
+}
+
+/** Metadata for every library item, newest first. Never loads media bytes. */
+export async function listMedia(): Promise<StoredMediaMeta[]> {
+  const db = await openDb()
+  try {
+    const tx = db.transaction(META_STORE, 'readonly')
+    const rows = await requestResult(tx.objectStore(META_STORE).getAll() as IDBRequest<StoredMediaMeta[]>)
+    return rows.sort((a, b) => b.createdAt - a.createdAt)
+  } catch {
+    return []
+  } finally {
+    db.close()
+  }
+}
+
+/** Load one library item (metadata + raw blob), or null when missing. */
+export async function getMedia(id: string): Promise<StoredMedia | null> {
+  try {
+    const db = await openDb()
+    try {
+      const tx = db.transaction([MEDIA_STORE, META_STORE], 'readonly')
+      const [blob, meta] = await Promise.all([
+        requestResult(tx.objectStore(MEDIA_STORE).get(id) as IDBRequest<Blob | undefined>),
+        requestResult(tx.objectStore(META_STORE).get(id) as IDBRequest<StoredMediaMeta | undefined>),
+      ])
+      if (!blob || !meta) return null
+      return { ...meta, blob }
+    } finally {
+      db.close()
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Remove one library item from both stores (ignores failures). */
+export async function deleteMedia(id: string): Promise<void> {
+  try {
+    const db = await openDb()
+    try {
+      const tx = db.transaction([MEDIA_STORE, META_STORE], 'readwrite')
+      tx.objectStore(MEDIA_STORE).delete(id)
+      tx.objectStore(META_STORE).delete(id)
+      await transactionDone(tx)
+    } finally {
+      db.close()
+    }
+  } catch {
+    /* best effort cleanup */
+  }
+}
+
+/** Save a video through the original v1 byte-store path (legacy API). */
 export async function saveVideoBlob(blob: Blob): Promise<string> {
   try {
     const db = await openDb()
     const id = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
     await new Promise<void>((resolve, reject) => {
-      const request = tx(db, 'readwrite').put(blob, id)
+      const tx = db.transaction(LEGACY_STORE, 'readwrite')
+      const request = tx.objectStore(LEGACY_STORE).put(blob, id)
       request.onsuccess = () => { resolve() }
       request.onerror = () => { reject(request.error ?? new Error('blob put failed')) }
     })
@@ -57,15 +191,12 @@ export async function saveVideoBlob(blob: Blob): Promise<string> {
   }
 }
 
-/** Load a stored blob by id (null when absent). */
+/** Load a v1 blob by id (null when absent). */
 export async function loadVideoBlob(id: string): Promise<Blob | null> {
   try {
     const db = await openDb()
-    const blob = await new Promise<Blob | undefined>((resolve, reject) => {
-      const request = tx(db, 'readonly').get(id) as IDBRequest<Blob | undefined>
-      request.onsuccess = () => { resolve(request.result) }
-      request.onerror = () => { reject(request.error ?? new Error('blob get failed')) }
-    })
+    const tx = db.transaction(LEGACY_STORE, 'readonly')
+    const blob = await requestResult(tx.objectStore(LEGACY_STORE).get(id) as IDBRequest<Blob | undefined>)
     db.close()
     return blob ?? null
   } catch {
@@ -73,31 +204,26 @@ export async function loadVideoBlob(id: string): Promise<Blob | null> {
   }
 }
 
-/** Drop a stored blob (ignores failures). */
+/** Drop a v1 blob (ignores failures). */
 export async function deleteVideoBlob(id: string): Promise<void> {
   try {
     const db = await openDb()
-    await new Promise<void>((resolve) => {
-      const request = tx(db, 'readwrite').delete(id)
-      request.onsuccess = () => { resolve() }
-      request.onerror = () => { resolve() }
-    })
+    const tx = db.transaction(LEGACY_STORE, 'readwrite')
+    tx.objectStore(LEGACY_STORE).delete(id)
+    await transactionDone(tx)
     db.close()
   } catch {
     /* nothing to clean */
   }
 }
 
-/** Persist a File System Access handle so the next visit can re-read the
- *  ORIGINAL file without the user picking it again. */
+/** Persist the File System Access handle for the original video file. */
 export async function saveVideoHandle(handle: FileSystemFileHandle): Promise<boolean> {
   try {
     const db = await openDb()
-    await new Promise<void>((resolve, reject) => {
-      const request = tx(db, 'readwrite').put(handle, HANDLE_KEY)
-      request.onsuccess = () => { resolve() }
-      request.onerror = () => { reject(request.error ?? new Error('handle put failed')) }
-    })
+    const tx = db.transaction(LEGACY_STORE, 'readwrite')
+    tx.objectStore(LEGACY_STORE).put(handle, HANDLE_KEY)
+    await transactionDone(tx)
     db.close()
     return true
   } catch {
@@ -105,15 +231,12 @@ export async function saveVideoHandle(handle: FileSystemFileHandle): Promise<boo
   }
 }
 
-/** Load the remembered file handle (null when absent or storage fails). */
+/** Load the remembered video file handle (null when absent). */
 export async function loadVideoHandle(): Promise<FileSystemFileHandle | null> {
   try {
     const db = await openDb()
-    const handle = await new Promise<FileSystemFileHandle | undefined>((resolve, reject) => {
-      const request = tx(db, 'readonly').get(HANDLE_KEY) as IDBRequest<FileSystemFileHandle | undefined>
-      request.onsuccess = () => { resolve(request.result) }
-      request.onerror = () => { reject(request.error ?? new Error('handle get failed')) }
-    })
+    const tx = db.transaction(LEGACY_STORE, 'readonly')
+    const handle = await requestResult(tx.objectStore(LEGACY_STORE).get(HANDLE_KEY) as IDBRequest<FileSystemFileHandle | undefined>)
     db.close()
     return handle ?? null
   } catch {

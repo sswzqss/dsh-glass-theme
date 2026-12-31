@@ -1,6 +1,6 @@
 {
   "name": "dsh-glass-theme",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "DeepSeek Harness glassmorphism theme — a standalone DSH 0.4 port of WYH66666666's DSH-Transparent-UI-Plugin (Aqua)",
   "homepage": "https://github.com/sswzqss/dsh-glass-theme#readme",
   "bugs": {
@@ -64,13 +64,20 @@
     }
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "esbuild": "^0.25.0",
     "postcss": "^8.4.49",
-    "postcss-modules": "^6.0.1"
+    "postcss-modules": "^6.0.1",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
     "verify": "node scripts/verify.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/test.mjs",
+    "check": "npm run typecheck && npm run build && npm run verify && npm test",
     "prepack": "node scripts/build.mjs"
   },
   "engines": {

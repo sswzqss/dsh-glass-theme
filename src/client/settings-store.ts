@@ -1,76 +1,54 @@
 /**
- * Aqua row slot store: a mirror of the layer's state (enable flag plus the
- * knobs and the backdrop source). The plugin's apply-world change listener is
- * the only writer; the row component reads via props.useStore.
+ * Aqua row slot store: a mirror of the layer's live state. Both the Plugins
+ * card and the General settings workbench subscribe to one layer event feed;
+ * the store is a pure revision-guarded projection, never a second source of
+ * truth.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
+import {
+  DEFAULT_CONFIG,
+  effectiveSettings,
+  type AquaNotice,
+  type AquaPerformanceState,
+  type AquaScheme,
+  type AquaSettings,
+  type AquaSlideshow,
+  type AquaSlideshowState,
+  type AquaUndoState,
+  type AquaVideoState,
+} from './types.ts'
+import type { StoredMediaMeta } from './wallpaper-store.ts'
 
-/** Store state mirrored from the Aqua settings scope. */
-export interface AquaRowState {
+/** Store state mirrored from the Aqua layer. */
+export interface AquaRowState extends Omit<AquaSettings, 'slideshow' | 'performance' | 'light' | 'dark'> {
   /** Persisted layer enable flag. */
   enabled: boolean
-  /** Rendering mode: mica or stock layout with generic glass. */
-  mode: 'mica' | 'compat'
-  /** Glass blur radius, px. */
-  blur: number
-  /** Glass frost amount, 0-100. */
-  frost: number
-  /** Fluid hue, degrees (0-360, continuous). */
-  fluidHue: number
-  /** Fluid depth, 0-100 (continuous). */
-  fluidDepth: number
-  /** Background brightness, 0-100. */
-  bgBrightness: number
-  /** Resolved palette is dark (brightness knob = darkening half). */
+  /** Resolved palette is dark. */
   dark: boolean
-  /** Backdrop source: fluid board or custom wallpaper. */
-  background: 'fluid' | 'wallpaper'
-  /** Wallpaper image data URL. */
-  wallpaper: string
-  /** Particle whale in the chat area center. */
-  whale: boolean
-  /** Ambient marine life (fish / bubbles / plankton). */
-  critters: boolean
-  /** Interactive mesh (the site's dot-grid with pointer repel). */
-  mesh: boolean
-  /** Cursor spotlight glow following the pointer over the glass panes. */
-  spotlight: boolean
-  /** Hover press-down for the glass panes. */
-  press: boolean
-  /** Wallpaper blur radius, px. */
-  wallpaperBlur: number
-  /** Wallpaper frost veil, 0-100. */
-  wallpaperFrost: number
-  /** Video wallpaper blur radius, px. */
-  videoBlur: number
-  /** Video wallpaper brightness, 0-100. */
-  videoBrightness: number
+  /** Both independently editable color schemes (equal when dualScheme is off). */
+  colorSchemes: { light: AquaScheme, dark: AquaScheme }
+  /** Which color scheme the shell currently resolves to. */
+  currentScheme: 'light' | 'dark'
+  /** Stored wallpaper library metadata (bytes stay in IndexedDB). */
+  media: StoredMediaMeta[]
+  /** Effective performance policy and its current reason. */
+  performance: AquaPerformanceState
+  /** Current video wallpaper state (for auth/error guidance). */
+  videoState: AquaVideoState
+  /** Kind of the active backdrop's media, if any. */
+  currentMediaKind: 'image' | 'video' | 'none'
+  /** Last one-shot notification. */
+  notice: AquaNotice | null
+  /** Undo availability and the action label for the next undo. */
+  undo: AquaUndoState
+  /** Slideshow settings plus live status for the scene controls. */
+  slideshow: AquaSlideshow & AquaSlideshowState
   /** Monotonic revision; -1 until first sync so revision 0 lands as a change. */
   revision: number
 }
 
-/** The full payload the layer pushes into the row store on every change. */
-export interface AquaSettingsPayload {
-  enabled: boolean
-  mode: 'mica' | 'compat'
-  blur: number
-  frost: number
-  fluidHue: number
-  fluidDepth: number
-  bgBrightness: number
-  dark: boolean
-  background: 'fluid' | 'wallpaper'
-  wallpaper: string
-  whale: boolean
-  critters: boolean
-  mesh: boolean
-  spotlight: boolean
-  press: boolean
-  wallpaperBlur: number
-  wallpaperFrost: number
-  videoBlur: number
-  videoBrightness: number
-}
+/** The complete payload the layer pushes into the row store. */
+export type AquaSettingsPayload = Omit<AquaRowState, 'revision'>
 
 /** Declared action shape giving the exported factory a stable return type. */
 type AquaRowActions = {
@@ -82,51 +60,35 @@ type AquaRowActions = {
  * @returns the store handle.
  */
 export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowActions> {
+  const initialSettings = effectiveSettings(DEFAULT_CONFIG, false)
   return defineStore({
     init: (): AquaRowState => ({
+      ...initialSettings,
       enabled: true,
-      mode: 'mica',
-      blur: 20,
-      frost: 7,
-      fluidHue: 320,
-      fluidDepth: 25,
-      bgBrightness: 50,
       dark: false,
-      background: 'fluid',
-      wallpaper: '',
-      whale: true,
-      critters: true,
-      mesh: true,
-      spotlight: true,
-      press: true,
-      wallpaperBlur: 0,
-      wallpaperFrost: 0,
-      videoBlur: 6,
-      videoBrightness: 45,
+      colorSchemes: { light: { ...DEFAULT_CONFIG.light }, dark: { ...DEFAULT_CONFIG.dark } },
+      currentScheme: 'light',
+      media: [],
+      performance: {
+        configured: DEFAULT_CONFIG.performance,
+        effective: DEFAULT_CONFIG.performance,
+        reason: 'configured',
+        suspended: false,
+        fpsSlow: false,
+        batteryLow: false,
+        blurred: false,
+      },
+      videoState: 'none',
+      currentMediaKind: 'none',
+      notice: null,
+      undo: { available: false, label: '' },
+      slideshow: { ...DEFAULT_CONFIG.slideshow, enabled: false, count: 0, canAdvance: false },
       revision: -1,
     }),
     actions: {
       sync: (d, next: AquaSettingsPayload, revision: number) => {
         if (revision <= d.revision) return
-        d.enabled = next.enabled
-        d.mode = next.mode
-        d.blur = next.blur
-        d.frost = next.frost
-        d.fluidHue = next.fluidHue
-        d.fluidDepth = next.fluidDepth
-        d.bgBrightness = next.bgBrightness
-        d.dark = next.dark
-        d.background = next.background
-        d.wallpaper = next.wallpaper
-        d.whale = next.whale
-        d.critters = next.critters
-        d.mesh = next.mesh
-        d.spotlight = next.spotlight
-        d.press = next.press
-        d.wallpaperBlur = next.wallpaperBlur
-        d.wallpaperFrost = next.wallpaperFrost
-        d.videoBlur = next.videoBlur
-        d.videoBrightness = next.videoBrightness
+        Object.assign(d, next)
         d.revision = revision
       },
     },

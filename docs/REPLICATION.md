@@ -1,7 +1,11 @@
-# 1:1 replication record
+# 1:1 replication record and 1.4.0 extension delta
 
 This document records how `dsh-glass-theme` was reproduced from
-`WYH66666666/DSH-Transparent-UI-Plugin` and what was verified on DSH 0.4.
+`WYH66666666/DSH-Transparent-UI-Plugin`, what was verified on DSH 0.4, and how the
+current **1.4.0** workbench extends the audited **1.3.0 compatibility baseline**.
+The byte-level comparison below is the historical 1.3.0 audit; after 1.4.0 the
+four stylesheets, UI components, theme layer and some helpers have intentional
+extensions described under [1.4.0 extension delta](#140-extension-delta-current).
 
 ## Baseline
 
@@ -20,14 +24,16 @@ An earlier copy local to the build workspace came from a different, downstream
 source was re-downloaded directly from the upstream `main` branch at the commit
 above, and every file below was compared against that snapshot.
 
-## Source-level comparison
+## Historical 1.3.0 source-level comparison
 
-The comparison covered all files under upstream `src/`. SHA-256 was calculated
-for each file and compared with the standalone `src/` tree.
+The 1.3.0 comparison covered all files under upstream `src/`. SHA-256 was
+calculated for each file and compared with the standalone 1.3.0 `src/` tree.
+These hashes describe the audited baseline, not the current extended files.
 
-### Unchanged files (19)
+### Unchanged files in 1.3.0 baseline (19)
 
-These files are byte-for-byte identical to upstream v1.3.0. They carry the
+At the 1.3.0 baseline these files were byte-for-byte identical to upstream v1.3.0.
+They carried the
 fluid shader, particle whale, ambient fish, interactive mesh, cursor spotlight,
 hover-tilt logic, wallpaper store, palette and tone generators, fonts, locale
 strings, controls, and all shared CSS Modules.
@@ -54,9 +60,9 @@ strings, controls, and all shared CSS Modules.
 | `css-modules.d.ts` | `d4395f8ef04ea166` | identical |
 | `index.ts` | `8b3b4029127cdb1e` | identical |
 
-### Modified files (7)
+### Modified files in 1.3.0 baseline (7)
 
-Every change below is required by DSH 0.4, by renaming the upstream monorepo
+At the 1.3.0 baseline, every change below was required by DSH 0.4, by renaming the upstream monorepo
 package into a standalone package, or by exposing the DSH 0.4 chat column to
 the backdrop. No visual parameter was changed.
 
@@ -106,6 +112,29 @@ contains an MIT `license` field. This standalone repository:
    attribution or copyright information;
 4. retains the full upstream `CHANGELOG.md` and adds a port note on top.
 
+## 1.4.0 extension delta (current)
+
+Version 1.4.0 keeps upstream v1.3.0 as the default visual baseline
+(**Original Mica**) and adds an optional personalization layer. The current
+`src/` is therefore not byte-identical to upstream; the 1.3.0 hashes above
+remain valid as an audit of the compatibility port that 1.4.0 started from.
+
+| Area | Current 1.4.0 implementation |
+| --- | --- |
+| Theme model and presets | New `src/client/theme-schema.ts`, `theme-tokens.ts` and `types.ts`: schema version 3, defaults, validated migration from the legacy flat config, seven accents plus custom hue, four scene presets, export/import validation. |
+| Settings state | `src/client/settings-store.ts`: store-backed undo stack, immediate persistence, import / preset undo, media-aware export. |
+| Runtime layer | New `src/client/aqua-layer.ts`: wallpaper synchronization, slideshow, focus mode and `Alt+Shift+F`, readability tokens, performance tiers with automatic low-FPS/blur/battery/hidden-tab fallback, video error and permission handling, storage retry, responsive shader quality. |
+| Wallpaper media | `src/client/wallpaper-store.ts` and new `media-utils.ts`: IndexedDB image/video library, Compact / High / Original import, metadata, explicit revision updates, independent light / dark wallpaper references, fit and focal point. |
+| Workbench UI | `src/client/AquaAppearanceRow.tsx` and `.module.css` rebuilt as a four-tab workbench (Appearance, Wallpapers & media, Scenes & automation, More & diagnostics) with shared undo/reset, upload drafts, compact-retry, library, presets, slideshow, export / import and diagnostics. 1.4.0 also aligns its top actions, tabs, toggles and chips to one 12 px-radius control family. |
+| Visual extensions | `src/client/aqua.module.css`: wallpaper fit/focus/frost, readability backing, focus mode, saturation and vignette tokens, plus the 1.3.0 transparent `centerCol` rule. `fluid-shader.ts` accepts a default-off splatter parameter; `theme-layer.ts`, `locales.ts`, `index.ts` and package metadata are extended for 1.4.0. |
+| Build and distribution | `scripts/build.mjs` now updates an existing injected `<style data-plugin-css>` when its text changed (previously a stale style tag was skipped after hot reload); `scripts/verify.mjs` and `scripts/test.mjs` check the 1.4.0 contract and config model. Root TypeScript config, lockfile and GitHub Actions CI were added. |
+
+Under the default **Original Mica** preset, the upstream glass blur, opacity,
+frost, border, shadow, radius, motion, fluid and particle parameters remain the
+baseline values. The theme controls and the 12 px control-radius alignment are
+intentional 1.4.0 UI changes contained in the workbench; the original four
+upstream previews are preserved unchanged under `docs/screenshots/upstream/`.
+
 ## Build
 
 The upstream monorepo compiles the package with `tsdown`. The standalone
@@ -124,10 +153,11 @@ The built files are committed so a fresh clone can be installed directly.
 
 ## Automated checks
 
-`npm run verify` (Node 22.14.0 in this environment) succeeds:
+`npm run check` (Node 26.14.0 in this environment) succeeds and runs typecheck,
+build, contract verification and seven unit tests. Representative output:
 
 ```text
-Verified dsh-glass-theme@1.3.0
+Verified dsh-glass-theme@1.4.0
   externals: @deepseek-ai/dsh-client-ui-primitives, react/jsx-runtime, react, @deepseek-ai/dsh-client-store
   injected styles: 4
   settings slots: plugins.bundle.config + settings.general.item
@@ -149,7 +179,52 @@ It asserts:
   runs its `apply` function, and injects exactly four distinct stylesheets;
 - `IconCheckOutline16` is never referenced; `IconCheckOutlineRegular` is used.
 
-## Live verification in DSH
+`npm test` contains seven Node tests for default normalization/clamping, legacy
+flat-setting migration into both schemes, rejection of future or unreadable
+stored config, preset retention rules, export/import envelopes, accent hue
+derivation and active-scheme selection. Performance policy, wallpaper
+pipelines and UI interactions are implemented in the runtime and partly
+exercised live (below); they are not all covered by the offline unit suite.
+
+## 1.4.0 live verification in DSH
+
+Environment: DeepSeek Harness `0.4.0-rc.2` Desktop on Windows, built-in
+Chromium renderer, DSH Web GUI `http://127.0.0.1:55658`.
+
+Observed on the live 1.4.0 build:
+
+1. **Hot reload and stylesheet refresh** — after rebuilding, a stale
+   `AquaAppearanceRow` style tag (old length about 3.6 kB) was replaced by the
+   new stylesheet (about 18 kB); computed styles showed the new control rules
+   applied. This verified the build-script fix for updating existing injected
+   styles.
+2. **Workbench surface** — Settings → General exposes four tabs (Appearance,
+   Wallpapers & media, Scenes & automation, More & diagnostics), shared Undo /
+   Reset, Chinese copy, the dual-scheme scope control, wallpapers library and
+   upload entry points, scene cards, focus / slideshow controls, performance
+   tiers and diagnostics / backup controls.
+3. **Control alignment** — the top Undo / Reset pair and the four tabs render
+   as one segmented-control family with 12 px outer radius, neutral bounded
+   segments and an accent-soft selected segment. Toggles, chips and segmented
+   controls were aligned to the same 12 px radius token. Verified by live
+   screenshots and computed styles (`--aq-radius: 12px`).
+4. **Actual performance tier** — under the current machine/viewport the UI
+   reported the effective tier and reason (including automatic low-FPS /
+   battery policy); switching the performance tier was exercised in the
+   workbench. Hidden-tab, blur and recovery paths remain source-level until
+   tested with a controlled frame probe.
+5. **Baseline rendering** — the default Original Mica light mode, the cyan
+   fluid, glass sidebar and composer remained intact; the earlier 1.3.0
+   verification of dark Mica, dark Compatibility and return to light Mica still
+   applies to the shared upstream rendering path.
+6. **Wallpaper media** — wallpapers for images and videos are managed from one
+   library; fill mode and focal X/Y are shown for both media kinds. Video
+   playback / permission expiry, image/video drag-drop, compact retry, slideshow
+   rotation, focus mode, export/import bundle download and deletion require a
+   dedicated manual interaction pass and are **not** all claimed as live-tested
+   here.
+
+## Historical 1.3.0 baseline verification in DSH
 
 Environment: DeepSeek Harness `0.4.0-rc.2` Desktop on Windows, built-in
 Chromium renderer.
@@ -189,7 +264,7 @@ byte-identical to upstream v1.3.0, so no behavioral difference is expected, but
 those interactions remain a good candidate for manual confirmation on the
 target device. macOS, Linux, and non-Chromium browsers were not tested.
 
-## Visual comparison summary
+## Historical 1.3.0 visual comparison summary
 
 | Visual / interaction area | Upstream source | Standalone edition | Result |
 | --- | --- | --- | --- |
@@ -204,7 +279,30 @@ target device. macOS, Linux, and non-Chromium browsers were not tested.
 | Master plugin card | `AquaPluginCard.tsx` / `.module.css` | Same card CSS; DSH 0.4 slot and wrapper element changed | Same appearance; necessary 0.4 structure |
 | Main chat column backdrop | upstream had no opaque column | transparent `centerCol` | 1:1 to upstream visible result |
 
-All 19 unchanged source files and every untouched declaration in the 7
-modified files match upstream byte-for-byte. The only intended visual delta is
-the restoration of DSH 0.4's opaque main column so the existing backdrop can
-show through.
+At the 1.3.0 baseline, all 19 unchanged source files and every untouched
+declaration in the 7 modified files matched upstream byte-for-byte. The only
+intended visual delta in that baseline was the restoration of DSH 0.4's opaque
+main column so the existing backdrop could show through.
+
+## Current 1.4.0 comparison conclusion
+
+- **Default visual baseline:** Original Mica keeps the upstream glass
+  parameters, font, layout tokens, wallpaper fit semantics and motion; the
+  transparent `centerCol` rule is retained so the backdrop reaches the chat.
+- **Intentional 1.4.0 additions:** a four-tab workbench with undo/reset,
+  optional wallpaper library and slideshow, independent light/dark schemes,
+  finer fluid/image controls, four scene presets, focus mode, readability
+  levels, three performance tiers with automatic degradation, storage retry,
+  export/import and diagnostics. These extend rather than replace the upstream
+  baseline, and default-off presets leave the original look in place.
+- **Intentional UI alignment:** top workbench actions, tabs, toggles and chips
+  now share one segmented / pill-like bounded control language (12 px radius)
+  so the 1.4.0 controls read consistently with the DSH workbench. This is a
+  1.4.0 visual change documented in `CHANGELOG.md`, not an upstream baseline
+  parameter.
+- **Validation boundary:** the byte-level audit and all visual comparisons
+  above refer to the historical 1.3.0 baseline. For 1.4.0, automated contracts
+  and the seven config-model tests pass; live verification covers the items in
+  [1.4.0 live verification](#140-live-verification-in-dsh). Remaining
+  interactions listed there are implemented and source-reviewed but need
+  explicit manual confirmation on the target device.

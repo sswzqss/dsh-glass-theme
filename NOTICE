@@ -44,7 +44,7 @@ copyright, attribution, or license notice has been removed.
    `@deepseek-ai/dsh-client-store`; the removed `IconCheckOutline16` export is
    replaced by a local `CheckIcon16` wrapper around
    `IconCheckOutlineRegular size={16}`.
-3. **One layout compatibility rule** — added to `src/client/aqua.module.css`:
+3. **Base layout compatibility rule** — added to `src/client/aqua.module.css` in the 1.3.0 compatibility port:
 
    ```css
    [data-dsh-aqua] [data-dsh-frame] [class*='centerCol'] {
@@ -54,12 +54,26 @@ copyright, attribution, or license notice has been removed.
 
    DSH 0.4 paints the chat center column with an opaque background, which
    covered the fluid/wallpaper layer. Making that native column transparent is
-   the only stylesheet change from upstream v1.3.0.
+   the only stylesheet change in the 1.3.0 baseline. Version 1.4.0 extends the
+   stylesheets with optional workbench controls as described below.
 4. **Standalone distribution** — replaced the monorepo `tsdown` build with an
    independent esbuild + PostCSS pipeline (`scripts/build.mjs`), added
-   `scripts/verify.mjs`, bilingual README files, and the comparison notes in
-   `docs/REPLICATION.md`.
+   `scripts/verify.mjs`, `scripts/test.mjs`, bilingual README files, GitHub
+   Actions CI, and the comparison notes in `docs/REPLICATION.md`. The build
+   script also updates an existing injected stylesheet when its compiled text
+   changes instead of skipping it as a stale duplicate.
+5. **1.4.0 personalization extensions** — added `theme-schema.ts`,
+   `theme-tokens.ts`, `aqua-layer.ts`, `media-utils.ts`, `types.ts` and
+   regression tests; extended the settings workbench, settings store,
+   wallpaper store, theme layer, locale strings, CSS and fluid shader for
+   optional presets, dual light/dark schemes, wallpaper library and slideshow,
+   focus mode, readability, performance tiers, media fallback and config
+   export/import. The workbench controls were aligned to a shared 12 px-radius
+   bounded style in 1.4.0.
 
-No glass color, opacity, blur, frost, border, shadow, corner radius, animation
-duration, font, particle parameter, wallpaper, or pointer-interaction value was
-changed. All runtime visual behavior is upstream v1.3.0.
+Under the default **Original Mica** preset, upstream glass color, opacity,
+blur, frost, border, shadow, corner radius, animation duration, font, particle
+parameters, wallpaper fit semantics and pointer interactions remain the
+baseline values. Optional 1.4.0 features are off or retain upstream values by
+default, except the intentional workbench control styling noted above. See
+`CHANGELOG.md` and `docs/REPLICATION.md` for the delta.

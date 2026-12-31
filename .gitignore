@@ -1,8 +1,8 @@
 node_modules/
+.verification/
 *.tgz
 *.log
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-

@@ -62,6 +62,14 @@ export interface WhaleHandle {
   dispose: () => void
 }
 
+/** Optional particle-density and frame-rate budget for low-power profiles. */
+export interface WhaleQuality {
+  fps?: number
+  dprCap?: number
+  /** Draw every Nth particle (1 = all particles). */
+  particleStride?: number
+}
+
 /**
  * Mount the particle whale into `host` (the ambient scene) and start the
  * engine. The wrapper is centered on the MAIN column — the `[data-phase]`
@@ -71,7 +79,10 @@ export interface WhaleHandle {
  * @param dark - resolved scheme at mount (white particles on dark, gray on light).
  * @returns the handle.
  */
-export function mountWhale(host: HTMLElement, dark: boolean): WhaleHandle {
+export function mountWhale(host: HTMLElement, dark: boolean, quality: WhaleQuality = {}): WhaleHandle {
+  const targetFps = Math.min(60, Math.max(1, quality.fps ?? FPS))
+  const outputDprCap = Math.min(3, Math.max(0.5, quality.dprCap ?? 1.5))
+  const particleStride = Math.max(1, Math.floor(quality.particleStride ?? 1))
   const holder = document.createElement('div')
   holder.setAttribute('data-dsh-aqua-whale', '')
   holder.setAttribute('data-scheme', dark ? 'dark' : 'light')
@@ -119,7 +130,7 @@ export function mountWhale(host: HTMLElement, dark: boolean): WhaleHandle {
     const rect = holder.getBoundingClientRect()
     width = Math.max(1, rect.width)
     height = Math.max(1, rect.height)
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    dpr = Math.min(window.devicePixelRatio || 1, outputDprCap)
     canvas.width = Math.max(1, Math.round(width * dpr))
     canvas.height = Math.max(1, Math.round(height * dpr))
     scale = height / WORLD_H
@@ -203,7 +214,7 @@ export function mountWhale(host: HTMLElement, dark: boolean): WhaleHandle {
     const strength = MOUSE_STRENGTH
     const size = Math.max(1.1, 0.06 * scale * dpr)
     const breathe = 0.15 * Math.sin(0.4 * time)
-    for (let i = 0; i < particles.length; i++) {
+    for (let i = 0; i < particles.length; i += particleStride) {
       const p = particles[i]
       const loose = LOOSE * (0.25 + 0.75 * p.edge) * assembly
       // Idle jitter + slow drift (the site's uLoose block, 2D projection).
@@ -288,11 +299,11 @@ export function mountWhale(host: HTMLElement, dark: boolean): WhaleHandle {
     let last = performance.now()
     const step = (now: number): void => {
       if (disposed) return
-      if (now - last < 1000 / FPS) {
+      if (now - last < 1000 / targetFps) {
         raf = requestAnimationFrame(step)
         return
       }
-      last = now - ((now - last) % (1000 / FPS))
+      last = now - ((now - last) % (1000 / targetFps))
       // The phase container mounts after the plugin, and the sidebar can
       // collapse/expand — keep the wrapper centered on the main column.
       positionHost()

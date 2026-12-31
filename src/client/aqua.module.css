@@ -97,6 +97,7 @@
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
+  filter: saturate(var(--dsh-aqua-saturation, 1));
   background:
     radial-gradient(760px 420px at 50% -8%, rgba(160, 200, 255, 0.26), transparent 70%),
     linear-gradient(180deg, rgba(156, 193, 231, 0.22) 0%, rgba(156, 193, 231, 0) 38%),
@@ -120,6 +121,7 @@
   position: absolute;
   inset: 0;
   background-image:
+    radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / var(--dsh-aqua-vignette, 0)) 100%),
     linear-gradient(rgba(255, 255, 255, var(--dsh-aqua-brightness-white, 0)), rgba(255, 255, 255, var(--dsh-aqua-brightness-white, 0))),
     linear-gradient(rgba(0, 0, 0, var(--dsh-aqua-brightness-black, 0)), rgba(0, 0, 0, var(--dsh-aqua-brightness-black, 0)));
 }
@@ -160,7 +162,8 @@
 [data-dsh-aqua] [data-dsh-aqua-wallpaper-img] {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: var(--dsh-aqua-wallpaper-fit, cover);
+  object-position: var(--dsh-aqua-wallpaper-focus, 50% 50%);
 }
 
 /* Video wallpaper: a plain <video> element (the browser's own decoder, no
@@ -172,16 +175,17 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: var(--dsh-aqua-wallpaper-fit, cover);
+  object-position: var(--dsh-aqua-wallpaper-focus, 50% 50%);
   border: 0;
   pointer-events: none;
   /* The 视频模糊度 knob drives the film's own blur. */
-  filter: blur(var(--dsh-aqua-video-blur, 0px));
+  filter: blur(var(--dsh-aqua-video-blur, 0px)) saturate(var(--dsh-aqua-saturation, 1));
 }
 
 /* Wallpaper blur applies to images only — videos play sharp. */
 [data-dsh-aqua] [data-dsh-aqua-wallpaper-img] {
-  filter: blur(var(--dsh-aqua-wallpaper-blur, 0px));
+  filter: blur(var(--dsh-aqua-wallpaper-blur, 0px)) saturate(var(--dsh-aqua-saturation, 1));
 }
 
 /* Frost veil over the wallpaper (white in light, near-black in dark). */
@@ -189,12 +193,16 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgb(255 255 255 / var(--dsh-aqua-wallpaper-frost, 0));
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / var(--dsh-aqua-vignette, 0)) 100%),
+    rgb(255 255 255 / var(--dsh-aqua-wallpaper-frost, 0));
   pointer-events: none;
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme] [data-dsh-aqua-wallpaper]::after {
-  background: rgb(12 18 27 / var(--dsh-aqua-wallpaper-frost, 0));
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / var(--dsh-aqua-vignette, 0)) 100%),
+    rgb(12 18 27 / var(--dsh-aqua-wallpaper-frost, 0));
 }
 
 /* Video wallpaper: a dim acrylic scrim keeps the chat text readable — the
@@ -202,11 +210,15 @@
    alpha (--dsh-aqua-video-dim); the 视频模糊度 knob blurs the film itself. */
 [data-dsh-aqua] [data-dsh-aqua-wallpaper][data-media='video']::after {
   display: block;
-  background: rgb(255 255 255 / calc(var(--dsh-aqua-video-dim, 0.36) * 1.3));
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / var(--dsh-aqua-vignette, 0)) 100%),
+    rgb(255 255 255 / calc(var(--dsh-aqua-video-dim, 0.36) * 1.3));
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme] [data-dsh-aqua-wallpaper][data-media='video']::after {
-  background: rgb(8 12 20 / var(--dsh-aqua-video-dim, 0.36));
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / var(--dsh-aqua-vignette, 0)) 100%),
+    rgb(8 12 20 / var(--dsh-aqua-video-dim, 0.36));
 }
 
 /* Particle whale: centered on the main column (position/size arrive inline
@@ -943,6 +955,109 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 [data-dsh-compat] [class*='popover'],
 [data-dsh-compat] [class*='dropdown'] {
   backdrop-filter: blur(12px);
+}
+
+/* ---------- Readability: keep the same Aqua material, but give text a
+   more solid plate as the user asks for it. Focus mode forces the strong
+   attribute from the layer, so it also inherits these surfaces. ---------- */
+[data-dsh-aqua][data-dsh-aqua-readability='normal'] {
+  --dsh-aqua-glass-card-light: rgb(255 255 255 / 0.62);
+  --dsh-aqua-glass-card-dark: rgb(34 38 47 / 0.66);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='strong'] {
+  --dsh-aqua-glass-card-light: rgb(255 255 255 / 0.84);
+  --dsh-aqua-glass-card-dark: rgb(20 24 32 / 0.84);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='normal'] [class*='bubble'] {
+  background: rgb(255 255 255 / 0.58);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='normal'] body[data-ds-dark-theme] [class*='bubble'] {
+  background: rgb(0 0 0 / 0.62);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='strong'] [class*='bubble'] {
+  background: rgb(255 255 255 / 0.84) !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='strong'] body[data-ds-dark-theme] [class*='bubble'] {
+  background: rgb(14 18 26 / 0.84) !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='normal'] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(255 255 255) calc(72% * var(--dsh-aqua-surface-frost, 1)), transparent);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='normal'] body[data-ds-dark-theme] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(42 46 56) calc(74% * var(--dsh-aqua-surface-frost, 1)), transparent);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='strong'] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(255 255 255) calc(86% * var(--dsh-aqua-surface-frost, 1)), transparent);
+}
+
+[data-dsh-aqua][data-dsh-aqua-readability='strong'] body[data-ds-dark-theme] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(42 46 56) calc(88% * var(--dsh-aqua-surface-frost, 1)), transparent);
+}
+
+/* ---------- Focus mode: keep the backdrop and the working column, fold the
+   DSH frame's two side columns without touching its inline grid columns. ---------- */
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] {
+  grid-template-columns: 0px minmax(0, 1fr) 0px !important;
+  column-gap: 0 !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] [class*='sidebarCol'],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] [class*='rightbarCol'],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] [class*='drawerMask'],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] [class*='handle'],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] [class*='leadingSeat'],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-frame] > [class*='bottomRow'] {
+  display: none !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-aqua-whale],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-aqua-mesh],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-aqua-glow],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-dsh-aqua-fade],
+[data-dsh-aqua][data-dsh-aqua-focus] [data-aqua-critter] {
+  display: none !important;
+}
+
+/* ---------- Performance tiers: Balanced caps the glass blur at 8px in JS;
+   Power saver additionally drops all blur/animation work and makes the plates
+   more solid so the same content stays readable without backdrop sampling. ---------- */
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] {
+  --dsh-aqua-blur: 0px !important;
+  --dsh-aqua-wallpaper-blur: 0px !important;
+  --dsh-aqua-video-blur: 0px !important;
+  --dsh-aqua-glass-card-light: rgb(255 255 255 / 0.82);
+  --dsh-aqua-glass-card-dark: rgb(22 26 32 / 0.84);
+}
+
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] [class*='bubble'] {
+  background: rgb(255 255 255 / 0.78) !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] body[data-ds-dark-theme] [class*='bubble'] {
+  background: rgb(0 0 0 / 0.78) !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(255 255 255) calc(86% * var(--dsh-aqua-surface-frost, 1)), transparent) !important;
+}
+
+[data-dsh-aqua][data-dsh-aqua-performance='saver'] body[data-ds-dark-theme] [data-dsh-surface] {
+  background: color-mix(in srgb, rgb(42 46 56) calc(88% * var(--dsh-aqua-surface-frost, 1)), transparent) !important;
 }
 
 /* ---------- Reduced motion: keep the static look, drop every effect. ---------- */
