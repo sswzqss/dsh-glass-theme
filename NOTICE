@@ -1,0 +1,65 @@
+# NOTICE
+
+## Upstream project and attribution
+
+**DSH Glass Theme** (`dsh-glass-theme`) is an independent repackaging and
+DeepSeek Harness 0.4 compatibility port of **DSH-Transparent-UI-Plugin**
+(**Aqua**) by **WYH66666666 (John Wu)** and contributors.
+
+- Upstream repository: <https://github.com/WYH66666666/DSH-Transparent-UI-Plugin>
+- Upstream version: **v1.3.0**
+- Reference commit: `d94431a95bd147c11ef3fe95fa1915d1e96b028b`
+  (`main`, 2026-08-22)
+- Upstream license file: GNU Affero General Public License v3.0
+- This repository's `LICENSE` is a verbatim copy of the upstream root `LICENSE`.
+
+The upstream `package.json` declared `"license": "MIT"`, while the upstream
+repository root `LICENSE` is AGPL-3.0. This discrepancy is recorded here for
+transparency. This standalone edition is distributed under
+**AGPL-3.0-only**, following the upstream repository license. No original
+copyright, attribution, or license notice has been removed.
+
+## Reused material
+
+- The theme implementation under `src/` — including the fluid background,
+  shaders, glass stylesheets, particle whale, ambient fish, interactive mesh,
+  cursor glow, hover tilt, wallpaper store, settings UI, locale strings, and
+  embedded fonts — is copied or adapted from upstream v1.3.0.
+- `CHANGELOG.md` preserves the complete upstream v1.3.0 changelog and adds a
+  port note at the top.
+- `docs/screenshots/upstream/upstream-*.png` are the four original upstream preview
+  images (`assets/1.png`–`assets/4.png`), redistributed under the upstream
+  license with this attribution.
+- `docs/screenshots/dsh-0.4-input-light.png` is a screenshot captured locally
+  from the standalone build running in DSH 0.4.0-rc.2.
+
+## Modifications in this standalone edition
+
+1. **Package identity** — renamed from `@deepseek-ai/dsh-client-ui-aqua` to
+   `dsh-glass-theme`; Cordis row id `ui-glass-theme`; invariant name
+   `glass-theme-invariant`; CSS override source `dsh-glass-theme`.
+2. **DSH 0.4 APIs** — the master switch uses the `plugins.bundle.config` slot
+   keyed by the package name instead of the removed `settings.plugin.item`
+   slot; the settings store imports `defineStore`/`EngineStoreHandle` from
+   `@deepseek-ai/dsh-client-store`; the removed `IconCheckOutline16` export is
+   replaced by a local `CheckIcon16` wrapper around
+   `IconCheckOutlineRegular size={16}`.
+3. **One layout compatibility rule** — added to `src/client/aqua.module.css`:
+
+   ```css
+   [data-dsh-aqua] [data-dsh-frame] [class*='centerCol'] {
+     background: transparent;
+   }
+   ```
+
+   DSH 0.4 paints the chat center column with an opaque background, which
+   covered the fluid/wallpaper layer. Making that native column transparent is
+   the only stylesheet change from upstream v1.3.0.
+4. **Standalone distribution** — replaced the monorepo `tsdown` build with an
+   independent esbuild + PostCSS pipeline (`scripts/build.mjs`), added
+   `scripts/verify.mjs`, bilingual README files, and the comparison notes in
+   `docs/REPLICATION.md`.
+
+No glass color, opacity, blur, frost, border, shadow, corner radius, animation
+duration, font, particle parameter, wallpaper, or pointer-interaction value was
+changed. All runtime visual behavior is upstream v1.3.0.

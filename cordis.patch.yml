@@ -1,0 +1,5 @@
+# DSH bundle patch layer: registers the glass theme client plugin in the
+# profile's browser roster. The row name must equal this package's npm name.
+- insert:
+    - id: ui-glass-theme
+      name: "dsh-glass-theme"

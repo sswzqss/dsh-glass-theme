@@ -1,0 +1,80 @@
+{
+  "name": "dsh-glass-theme",
+  "version": "1.3.0",
+  "description": "DeepSeek Harness glassmorphism theme — a standalone DSH 0.4 port of WYH66666666's DSH-Transparent-UI-Plugin (Aqua)",
+  "homepage": "https://github.com/sswzqss/dsh-glass-theme#readme",
+  "bugs": {
+    "url": "https://github.com/sswzqss/dsh-glass-theme/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sswzqss/dsh-glass-theme.git"
+  },
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./invariant": {
+      "default": "./lib/invariant.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/invariant.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1 <5",
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "postcss": "^8.4.49",
+    "postcss-modules": "^6.0.1"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.4.0-rc.2 <0.5.0",
+    "node": ">=20"
+  }
+}
